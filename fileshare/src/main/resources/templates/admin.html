@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="hu" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>FileShare Admin</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/icons/folder.svg}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div class="nav-left">
+        <a th:href="@{/}" class="brand">
+            <span class="brand-icon-wrap">
+                <img th:src="@{/icons/folder.svg}" alt="Ikon" class="brand-icon">
+            </span>
+            <span>FileShare</span>
+        </a>
+        <a th:href="@{/}" class="nav-link">Saját fájljaim</a>
+        <a th:href="@{/upload}" class="nav-link">Fájl feltöltése</a>
+        <a th:href="@{/admin}" class="nav-link admin-link active">Admin felület</a>
+    </div>
+    <div class="nav-right">
+        <span class="user-greeting"><strong th:text="${currentUser.username}"></strong></span>
+        <form th:action="@{/logout}" method="post" style="margin: 0;">
+            <button type="submit" class="btn btn-secondary btn-sm">Kijelentkezés</button>
+        </form>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="card">
+        <h2>Összes feltöltött fájl</h2>
+        <p class="subtitle-text">
+            Kereshetsz fájlnévre, címre, feltöltő felhasználóra.
+        </p>
+
+        <form id="searchForm" class="search-grid">
+            <div>
+                <label for="searchFileName">Fájlnév vagy cím</label>
+                <input type="text" id="searchFileName">
+            </div>
+            <div>
+                <label for="searchUsername">Felhasználónév</label>
+                <input type="text" id="searchUsername">
+            </div>
+            <button type="submit" class="btn btn-primary">Keresés</button>
+            <button type="button" id="resetBtn" class="btn btn-secondary">Szűrők törlése</button>
+        </form>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Cím</th>
+                        <th>Fájl</th>
+                        <th>Feltöltő</th>
+                        <th>Feltöltés ideje</th>
+                        <th>Megosztások</th>
+                        <th>Műveletek</th>
+                    </tr>
+                </thead>
+                <tbody id="adminFilesBody">
+                    <tr><td colspan="7" class="data-placeholder">Betöltés...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function showAdminAlert(message, isError = false) {
+    const box = document.getElementById('adminAlert');
+    box.className = isError ? 'alert alert-error' : 'alert alert-success';
+    box.textContent = message;
+    box.style.display = 'block';
+    setTimeout(() => { box.style.display = 'none'; }, 4000);
+}
+
+function formatDate(isoString) {
+    if (!isoString) return '-';
+    return new Date(isoString).toLocaleString('hu-HU');
+}
+
+function formatBytes(bytes) {
+    if (bytes === null || bytes === undefined) return '-';
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+async function loadAllFiles() {
+    const fileName = document.getElementById('searchFileName').value.trim();
+    const username = document.getElementById('searchUsername').value.trim();
+
+    const params = new URLSearchParams();
+    if (fileName) params.append('fileName', fileName);
+    if (username) params.append('username', username);
+
+    const queryString = params.toString();
+    const url = queryString ? `/api/admin/files?${queryString}` : '/api/admin/files';
+
+    const res = await fetch(url);
+    const tbody = document.getElementById('adminFilesBody');
+
+    if (!res.ok) {
+        tbody.innerHTML = '<tr><td colspan="7" class="data-placeholder">Nincs jogosultságod vagy hiba történt az adatok lekérésekor.</td></tr>';
+        return;
+    }
+
+    const files = await res.json();
+    if (files.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="data-placeholder">Nincs a keresési feltételeknek megfelelő rekord.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = files.map(file => {
+        const sharedBadges = file.sharedWithUsernames && file.sharedWithUsernames.length > 0
+            ? file.sharedWithUsernames.map(u => `<span class="badge">${escapeHtml(u)}</span>`).join('')
+            : '<span class="data-placeholder">Nincs megosztva</span>';
+
+        const descHtml = file.description
+            ? `<div class="file-desc">${escapeHtml(file.description)}</div>`
+            : '<div class="file-meta">Nincs leírás</div>';
+
+        const fullFileName = file.extension ? `${file.fileName}.${file.extension}` : file.fileName;
+
+        return `
+            <tr>
+                <td><span class="data-placeholder">#${file.id}</span></td>
+                <td>
+                    <strong>${escapeHtml(file.title)}</strong>
+                    ${descHtml}
+                </td>
+                <td>
+                    <div>${escapeHtml(fullFileName)}</div>
+                    <div class="file-meta">${formatBytes(file.fileSize)}</div>
+                </td>
+                <td>
+                    <strong>${escapeHtml(file.ownerUsername)}</strong><br>
+                    <small class="file-meta">${escapeHtml(file.ownerEmail)}</small>
+                </td>
+                <td>${formatDate(file.createdAt)}</td>
+                <td>${sharedBadges}</td>
+                <td>
+                    <div class="actions-row">
+                        <a href="/api/files/${file.id}/download" class="btn btn-success btn-sm">Letöltés</a>
+                        <button class="btn btn-danger btn-sm" onclick="adminDeleteFile(${file.id})">Törlés</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+async function adminDeleteFile(fileId) {
+    if (!confirm('Biztosan törlöd ezt a fájlt?')) return;
+
+    const res = await fetch(`/api/admin/files/${fileId}`, {
+        method: 'DELETE'
+    });
+    const data = await res.json();
+    if (res.ok) {
+        showAdminAlert(data.message);
+        await loadAllFiles();
+    } else {
+        showAdminAlert(data.message || 'Hiba a törlés során.', true);
+    }
+}
+
+document.getElementById('searchForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await loadAllFiles();
+});
+
+document.getElementById('resetBtn').addEventListener('click', async () => {
+    document.getElementById('searchFileName').value = '';
+    document.getElementById('searchUsername').value = '';
+    await loadAllFiles();
+});
+
+loadAllFiles();
+</script>
+</body>
+</html>

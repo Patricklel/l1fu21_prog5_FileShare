@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="hu" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Regisztráció</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/icons/folder.svg}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div class="nav-left">
+        <a th:href="@{/login}" class="brand">
+            <span class="brand-icon-wrap">
+                <img th:src="@{/icons/folder.svg}" alt="Ikon" class="brand-icon">
+            </span>
+            <span>FileManager</span>
+        </a>
+    </div>
+</nav>
+
+<div class="auth-container">
+    <div class="card">
+        <div class="auth-header">
+            <span class="brand-icon-wrap">
+                <img th:src="@{/icons/folder.svg}" alt="Ikon" class="brand-icon">
+            </span>
+            <h2>Regisztráció</h2>
+        </div>
+        <div id="msgBox" class="alert" style="display: none;"></div>
+
+        <form id="registerForm">
+            <div class="form-group">
+                <label for="username">Felhasználónév</label>
+                <input type="text" id="username" required minlength="3">
+            </div>
+            <div class="form-group">
+                <label for="email">E-mail cím</label>
+                <input type="email" id="email" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Jelszó</label>
+                <input type="password" id="password" required minlength="4">
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 6px;">Regisztrálás</button>
+        </form>
+
+        <p class="auth-footer-text">
+            Már van fiókod? <a th:href="@{/login}">Bejelentkezés</a>
+        </p>
+    </div>
+</div>
+
+<script>
+document.getElementById('registerForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msgBox = document.getElementById('msgBox');
+    msgBox.style.display = 'none';
+
+    const payload = {
+        username: document.getElementById('username').value,
+        email: document.getElementById('email').value,
+        password: document.getElementById('password').value
+    };
+
+    const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+
+    const data = await res.json();
+    if (res.ok) {
+        window.location.href = '/login?registered=true';
+    } else {
+        msgBox.className = 'alert alert-error';
+        msgBox.textContent = data.message || 'Hiba történt a regisztráció során.';
+        msgBox.style.display = 'block';
+    }
+});
+</script>
+</body>
+</html>

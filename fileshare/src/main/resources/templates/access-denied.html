@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="hu" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>FileShare</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/icons/folder.svg}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div class="nav-left">
+        <a th:href="@{/}" class="brand">
+            <span class="brand-icon-wrap">
+                <img th:src="@{/icons/folder.svg}" alt="Ikon" class="brand-icon">
+            </span>
+            <span>FileManager</span>
+        </a>
+    </div>
+</nav>
+
+<div class="auth-container">
+    <div class="card" style="text-align: center;">
+        <h2 class="error-title">403 – Hozzáférés megtagadva</h2>
+        <p class="subtitle-text" style="margin-bottom: 24px;">
+            Ez az oldal kizárólag <strong>ADMIN</strong> jogosultsággal érhető el.
+        </p>
+        <a th:href="@{/}" class="btn btn-primary">Vissza a főoldalra</a>
+    </div>
+</div>
+</body>
+</html>

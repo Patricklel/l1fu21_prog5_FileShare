@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="hu" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Bejelentkezés</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/icons/folder.svg}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div class="nav-left">
+        <a th:href="@{/login}" class="brand">
+            <span class="brand-icon-wrap">
+                <img th:src="@{/icons/folder.svg}" alt="Ikon" class="brand-icon">
+            </span>
+            <span>FileManager</span>
+        </a>
+    </div>
+</nav>
+
+<div class="auth-container">
+    <div class="card">
+        <div class="auth-header">
+            <span class="brand-icon-wrap">
+                <img th:src="@{/icons/folder.svg}" alt="Ikon" class="brand-icon">
+            </span>
+            <h2>Bejelentkezés</h2>
+        </div>
+
+        <div th:if="${param.error}" class="alert alert-error">
+            Hibás felhasználónév vagy jelszó!
+        </div>
+        <div th:if="${param.logout}" class="alert alert-success">
+            Sikeresen kijelentkeztél.
+        </div>
+        <div th:if="${param.registered}" class="alert alert-success">
+            Sikeres regisztráció! Most már bejelentkezhetsz.
+        </div>
+
+        <form th:action="@{/login}" method="post">
+            <div class="form-group">
+                <label for="username">Felhasználónév</label>
+                <input type="text" id="username" name="username" required autofocus>
+            </div>
+            <div class="form-group">
+                <label for="password">Jelszó</label>
+                <input type="password" id="password" name="password" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 6px;">Bejelentkezés</button>
+        </form>
+
+        <p class="auth-footer-text">
+            Még nincs fiókod? <a th:href="@{/register}">Regisztráció</a>
+        </p>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="hu" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Fájl feltöltés</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/icons/folder.svg}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div class="nav-left">
+        <a th:href="@{/}" class="brand">
+            <span class="brand-icon-wrap">
+                <img th:src="@{/icons/folder.svg}" alt="Ikon" class="brand-icon">
+            </span>
+            <span>FileManager</span>
+        </a>
+        <a th:href="@{/}" class="nav-link">Saját fájljaim</a>
+        <a th:href="@{/upload}" class="nav-link active">Fájl feltöltése</a>
+        <a th:if="${currentUser.admin}" th:href="@{/admin}" class="nav-link admin-link">Admin felület</a>
+    </div>
+    <div class="nav-right">
+        <span class="user-greeting"><strong th:text="${currentUser.username}">user</strong></span>
+        <form th:action="@{/logout}" method="post" style="margin: 0;">
+            <button type="submit" class="btn btn-secondary btn-sm">Kijelentkezés</button>
+        </form>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="card">
+        <h2>Új fájl feltöltése</h2>
+        <p class="subtitle-text">
+            Add meg a fájl címét és opcionális leírását, majd válaszd ki a fájlt. A fájl nevét és kiterjesztését a rendszer automatikusan felismeri (maximális méret: <strong>100 MB</strong>).
+        </p>
+
+        <div id="statusBox" class="alert" style="display: none;"></div>
+
+        <form id="uploadForm">
+            <div class="form-group">
+                <label for="title">Cím *</label>
+                <input type="text" id="title" maxlength="150" placeholder="Maximum 150 karakter" required>
+            </div>
+
+            <div class="form-group">
+                <label for="description">Leírás</label>
+                <textarea id="description" placeholder="Rövid leírás a fájl tartalmáról..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="fileInput">Fájl kiválasztása * (max. 100 MB)</label>
+                <input type="file" id="fileInput" required>
+                <div id="fileInfoText" class="file-meta" style="margin-top: 8px;"></div>
+            </div>
+
+            <button type="submit" id="submitBtn" class="btn btn-primary">Feltöltés</button>
+        </form>
+    </div>
+</div>
+
+<script>
+const MAX_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
+
+function formatBytes(bytes) {
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+document.getElementById('fileInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    const infoEl = document.getElementById('fileInfoText');
+    const statusBox = document.getElementById('statusBox');
+    statusBox.style.display = 'none';
+
+    if (!file) {
+        infoEl.textContent = '';
+        return;
+    }
+
+    infoEl.textContent = `Kiválasztott fájl: ${file.name} (${formatBytes(file.size)})`;
+
+    if (file.size > MAX_SIZE_BYTES) {
+        statusBox.className = 'alert alert-error';
+        statusBox.textContent = 'A kiválasztott fájl mérete meghaladja a 100 MB-os korlátot!';
+        statusBox.style.display = 'block';
+    }
+});
+
+document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const statusBox = document.getElementById('statusBox');
+    const submitBtn = document.getElementById('submitBtn');
+    const fileInput = document.getElementById('fileInput');
+    const file = fileInput.files[0];
+
+    statusBox.style.display = 'none';
+
+    if (!file) {
+        statusBox.className = 'alert alert-error';
+        statusBox.textContent = 'Kérlek válassz ki egy fájlt!';
+        statusBox.style.display = 'block';
+        return;
+    }
+
+    if (file.size > MAX_SIZE_BYTES) {
+        statusBox.className = 'alert alert-error';
+        statusBox.textContent = 'A fájl mérete meghaladja a megengedett 100 MB-os korlátot!';
+        statusBox.style.display = 'block';
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('title', document.getElementById('title').value);
+    formData.append('description', document.getElementById('description').value);
+    formData.append('file', file);
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Feltöltés folyamatban...';
+
+    try {
+        const res = await fetch('/api/files', {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await res.json();
+        if (res.ok) {
+            const fullName = data.extension ? `${data.fileName}.${data.extension}` : data.fileName;
+            statusBox.className = 'alert alert-success';
+            statusBox.textContent = `Sikeres feltöltés! Cím: "${data.title}" (${fullName})`;
+            statusBox.style.display = 'block';
+            document.getElementById('uploadForm').reset();
+            document.getElementById('fileInfoText').textContent = '';
+        } else {
+            statusBox.className = 'alert alert-error';
+            statusBox.textContent = data.message || 'Hiba történt a feltöltés során.';
+            statusBox.style.display = 'block';
+        }
+    } catch (err) {
+        statusBox.className = 'alert alert-error';
+        statusBox.textContent = 'Hálózati hiba vagy túl nagy fájlméret történt a feltöltés közben.';
+        statusBox.style.display = 'block';
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Fájl feltöltése';
+    }
+});
+</script>
+</body>
+</html>

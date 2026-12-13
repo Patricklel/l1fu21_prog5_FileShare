@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="hu" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>FileShare</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/icons/folder.svg}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div class="nav-left">
+        <a th:href="@{/}" class="brand">
+            <span class="brand-icon-wrap">
+                <img th:src="@{/icons/folder.svg}" alt="FileShare" class="brand-icon">
+            </span>
+            <span>FileManager</span>
+        </a>
+        <a th:href="@{/}" class="nav-link active">Saját fájljaim</a>
+        <a th:href="@{/upload}" class="nav-link">Fájl feltöltése</a>
+        <a th:if="${currentUser.admin}" th:href="@{/admin}" class="nav-link admin-link">Admin felület</a>
+    </div>
+    <div class="nav-right">
+        <span class="user-greeting"><strong th:text="${currentUser.username}"></strong></span>
+        <form th:action="@{/logout}" method="post" style="margin: 0;">
+            <button type="submit" class="btn btn-secondary btn-sm">Kijelentkezés</button>
+        </form>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="card">
+        <div class="card-header">
+            <h2>Saját fájlok</h2>
+            <a th:href="@{/upload}" class="btn btn-primary btn-sm">+ Új fájl feltöltése</a>
+        </div>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Cím</th>
+                        <th>Fájl</th>
+                        <th>Feltöltve</th>
+                        <th>Megosztások</th>
+                        <th>Megosztás vele</th>
+                        <th>Műveletek</th>
+                    </tr>
+                </thead>
+                <tbody id="filesBody">
+                    <tr><td colspan="6" class="data-placeholder">Betöltés...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Velem megosztott fájlok</h2>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Cím</th>
+                        <th>Fájl</th>
+                        <th>Feltöltő</th>
+                        <th>Megosztás ideje</th>
+                        <th>Műveletek</th>
+                    </tr>
+                </thead>
+                <tbody id="sharedWithMeBody">
+                    <tr><td colspan="5" class="data-placeholder">Betöltés...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+let availableUsers = [];
+
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function formatDate(isoString) {
+    if (!isoString) return '-';
+    return new Date(isoString).toLocaleString('hu-HU');
+}
+
+function formatBytes(bytes) {
+    if (bytes === null || bytes === undefined) return '-';
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+function formatFullFileName(fileName, extension) {
+    return extension ? `${fileName}.${extension}` : fileName;
+}
+
+async function loadUsers() {
+    const res = await fetch('/api/users');
+    if (res.ok) {
+        availableUsers = await res.json();
+    }
+}
+
+async function loadMyFiles() {
+    const res = await fetch('/api/files');
+    const tbody = document.getElementById('filesBody');
+    if (!res.ok) {
+        tbody.innerHTML = '<tr><td colspan="6" class="data-placeholder">Nem sikerült betölteni a fájlokat.</td></tr>';
+        return;
+    }
+
+    const files = await res.json();
+    if (files.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="data-placeholder">Még nincs feltöltött fájlod.</td></tr>';
+        return;
+    }
+
+    const userOptions = availableUsers.length > 0
+        ? availableUsers.map(u => `<option value="${escapeHtml(u.username)}">${escapeHtml(u.username)}</option>`).join('')
+        : '<option value="">Nincs másik felhasználó</option>';
+
+    tbody.innerHTML = files.map(file => {
+        const badges = file.sharedWith.length > 0
+            ? file.sharedWith.map(u => `
+                <span class="badge">
+                    ${escapeHtml(u.username)}
+                    <button title="Megosztás visszavonása" onclick="revokeShare(${file.id}, ${u.userId})">×</button>
+                </span>`).join('')
+            : '<span class="data-placeholder">Nincs megosztva</span>';
+
+        const descHtml = file.description
+            ? `<div class="file-desc">${escapeHtml(file.description)}</div>`
+            : '<div class="file-meta">Nincs leírás</div>';
+
+        const fullFileName = escapeHtml(formatFullFileName(file.fileName, file.extension));
+
+        return `
+            <tr>
+                <td>
+                    <strong>${escapeHtml(file.title)}</strong>
+                    ${descHtml}
+                </td>
+                <td>
+                    <div>${fullFileName}</div>
+                    <div class="file-meta">${formatBytes(file.fileSize)}</div>
+                </td>
+                <td>${formatDate(file.createdAt)}</td>
+                <td>${badges}</td>
+                <td>
+                    <div class="share-inline">
+                        <select id="shareSelect-${file.id}" style="width: 150px;">
+                            ${userOptions}
+                        </select>
+                        <button class="btn btn-sm" onclick="shareFile(${file.id})">Megosztás</button>
+                    </div>
+                </td>
+                <td>
+                    <div class="actions-row">
+                        <a href="/api/files/${file.id}/download" class="btn btn-success btn-sm">Letöltés</a>
+                        <button class="btn btn-danger btn-sm" onclick="deleteFile(${file.id})">Törlés</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+async function loadSharedWithMe() {
+    const res = await fetch('/api/files/shared-with-me');
+    const tbody = document.getElementById('sharedWithMeBody');
+    if (!res.ok) return;
+
+    const sharedFiles = await res.json();
+    if (sharedFiles.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="data-placeholder">Még senki nem osztott meg veled fájlt.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = sharedFiles.map(item => {
+        const descHtml = item.description
+            ? `<div class="file-desc">${escapeHtml(item.description)}</div>`
+            : '<div class="file-meta">Nincs leírás</div>';
+        const fullFileName = escapeHtml(formatFullFileName(item.fileName, item.extension));
+
+        return `
+            <tr>
+                <td>
+                    <strong>${escapeHtml(item.title)}</strong>
+                    ${descHtml}
+                </td>
+                <td>
+                    <div>${fullFileName}</div>
+                    <div class="file-meta">${formatBytes(item.fileSize)}</div>
+                </td>
+                <td><strong>${escapeHtml(item.ownerUsername)}</strong></td>
+                <td>${formatDate(item.sharedAt)}</td>
+                <td>
+                    <a href="/api/files/${item.fileId}/download" class="btn btn-success btn-sm">Letöltés</a>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+async function shareFile(fileId) {
+    const select = document.getElementById(`shareSelect-${fileId}`);
+    const username = select ? select.value : '';
+    if (!username) {
+        showAlert('Válassz ki egy felhasználót a megosztáshoz!', true);
+        return;
+    }
+
+    const res = await fetch(`/api/files/${fileId}/share`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username })
+    });
+
+    const data = await res.json();
+    if (res.ok) {
+        showAlert(data.message);
+        await loadMyFiles();
+    } else {
+        showAlert(data.message || 'Hiba a megosztás során.', true);
+    }
+}
+
+async function revokeShare(fileId, targetUserId) {
+    const res = await fetch(`/api/files/${fileId}/share/${targetUserId}`, {
+        method: 'DELETE'
+    });
+    const data = await res.json();
+    if (res.ok) {
+        showAlert(data.message);
+        await loadMyFiles();
+    } else {
+        showAlert(data.message || 'Nem sikerült visszavonni.', true);
+    }
+}
+
+async function deleteFile(fileId) {
+    if (!confirm('Biztosan törlöd ezt a fájlt?')) return;
+
+    const res = await fetch(`/api/files/${fileId}`, {
+        method: 'DELETE'
+    });
+    const data = await res.json();
+    if (res.ok) {
+        showAlert(data.message);
+        await loadMyFiles();
+    } else {
+        showAlert(data.message || 'Hiba a törlés során.', true);
+    }
+}
+
+(async function init() {
+    await loadUsers();
+    await loadMyFiles();
+    await loadSharedWithMe();
+})();
+</script>
+</body>
+</html>
