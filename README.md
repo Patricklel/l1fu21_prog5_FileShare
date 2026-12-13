@@ -1,5 +1,8 @@
 # L1FU21 Programozás 5. Beadandó
 # FileShare - Fájlmegosztó webalkalmazás
+Ez a webalkalmazás egy egyszerű megvalósítása egy fájlmegosztó webalkalmazásnak (mint például MediaFire, MEGA). 
+Az alkalmazásban lehetőség van fájlokat feltölteni, illetve megosztani más felhasználókkal.
+A projekt alap szintű jogköröket használ (user, admin). Az admin ranggal rendelkező felhasználók látják az összes feltöltött fájlt, és joguk van eltávolítani őket.
 
 # Oldalak
 
@@ -26,3 +29,13 @@
 Ez csak akkor jelenik meg, ha a felhasználó admin ranggal rendelkezik
 
 <img width="1919" height="960" alt="image" src="https://github.com/user-attachments/assets/a02613a4-64f0-4678-b386-ee34a5280a3f" />
+
+# Egyéb információk
+Az alkalmazás alapbóL legenerál egy fiókot, amibe az "admin" felhasználónévvel és "admin123" jelszóval lehet bejelentkezni.
+Ha valamilyen oknál fogva nem generálja le, a database/schema.sql fájlban megtalálható a generáló szkript.
+
+# Használt eszközök
+
+- Spring Boot
+- Thymeleaf
+- MySQL
