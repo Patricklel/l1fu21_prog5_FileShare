@@ -23,7 +23,7 @@ public class DataInitializer implements CommandLineRunner {
         if (!this.userRepository.existsByUsername("admin")) {
             User admin = new User(
                     "admin",
-                    "admin@filemanager.local",
+                    "admin@fileshare.com",
                     this.passwordEncoder.encode("admin123"),
                     Role.ROLE_ADMIN
             );
